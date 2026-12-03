@@ -1,0 +1,832 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light" />
+    <link rel="icon" href="data:," />
+    <title>주린이들의 주식방</title>
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://suikbuja.github.io/" />
+    <meta property="og:title" content="주린이들의 주식방" />
+    <meta property="og:description" content="종목 대시보드" />
+    <meta property="og:image" content="https://suikbuja.github.io/og-image.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
+    <style>
+      :root {
+        --bg: #ffffff;
+        --surface-2: #fafaf8;
+        --ink: #0f0f0f;
+        --ink-2: #6e6e68;
+        --ink-3: #9a9a92;
+        --line: #e7e7e0;
+        --up: #c93a2e;
+        --down: #2b5ea7;
+        --bar: #c9c9c2;
+      }
+      * { box-sizing: border-box; border-radius: 0 !important; }
+      html { -webkit-text-size-adjust: 100%; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: "Pretendard Variable", Pretendard, -apple-system, "Malgun Gothic", sans-serif;
+        font-size: 13.5px;
+        line-height: 1.5;
+      }
+      .wrap { max-width: 1120px; margin: 0 auto; padding: 0 20px 48px; }
+      .num { font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+      .up { color: var(--up); }
+      .down { color: var(--down); }
+      .label {
+        font-size: 11px; font-weight: 600; letter-spacing: 0.1em; color: var(--ink-2);
+      }
+
+      /* ---------- 마스트헤드 ---------- */
+      .masthead {
+        height: 56px; display: flex; align-items: center; gap: 16px;
+        border-bottom: 1px solid var(--line); position: relative;
+      }
+      .masthead h1 { font-size: 20px; font-weight: 800; letter-spacing: -0.03em; margin: 0; white-space: nowrap; }
+      .masthead .spacer { flex: 1; }
+      .masthead .asof { font-size: 12px; color: var(--ink-2); white-space: nowrap; }
+      .period-btn {
+        min-height: 34px; padding: 6px 12px; cursor: pointer;
+        border: 1px solid var(--ink); background: var(--bg); color: var(--ink);
+        font: inherit; font-size: 13px; font-weight: 600;
+        display: inline-flex; align-items: center; gap: 8px; white-space: nowrap;
+      }
+      .period-btn:hover { background: var(--ink); color: #fff; }
+      .refresh-btn {
+        min-height: 34px; padding: 6px 12px; cursor: pointer;
+        border: 1px solid var(--line); background: var(--bg); color: var(--ink);
+        font: inherit; font-size: 13px; font-weight: 600; white-space: nowrap;
+      }
+      .refresh-btn:hover { border-color: var(--ink); }
+      .refresh-btn:disabled { color: var(--ink-3); cursor: default; }
+      .refresh-btn:disabled:hover { border-color: var(--line); }
+      .notice {
+        margin-top: 14px; border: 1px solid var(--line); background: var(--surface-2);
+        padding: 10px 14px; font-size: 12.5px; color: var(--ink-2); line-height: 1.55;
+      }
+      .notice[hidden] { display: none; }
+      @media (max-width: 640px) {
+        .masthead { flex-wrap: wrap; height: auto; min-height: 56px; padding: 10px 0; row-gap: 8px; }
+        .period-panel { top: auto; margin-top: 46px; }
+      }
+      .period-btn .chev { font-size: 10px; transition: transform .15s ease; }
+      .period-btn[aria-expanded="true"] .chev { transform: rotate(180deg); }
+      .period-panel {
+        position: absolute; top: 52px; right: 0; z-index: 40; width: 264px;
+        background: var(--bg); border: 1px solid var(--ink);
+        box-shadow: 0 8px 24px rgba(15, 15, 15, .10); padding: 6px;
+      }
+      .period-panel[hidden] { display: none; }
+      .period-item {
+        display: flex; align-items: baseline; gap: 10px; width: 100%;
+        padding: 9px 10px; border: none; background: none; cursor: pointer;
+        font: inherit; font-size: 13.5px; font-weight: 600; color: var(--ink); text-align: left;
+      }
+      .period-item .p-sum { margin-left: auto; font-size: 12.5px; color: var(--ink-2); font-weight: 600; }
+      .period-item:hover { background: var(--surface-2); }
+      .period-item[aria-pressed="true"] { background: var(--ink); color: #fff; }
+      .period-item[aria-pressed="true"] .p-sum { color: rgba(255,255,255,.65); }
+      .period-item[aria-pressed="true"] .p-sum .up { color: #ff9d94; }
+
+      /* ---------- 히어로 ---------- */
+      .hero { padding: 34px 0 26px; }
+      .hero .hero-value {
+        font-size: 72px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.05;
+        margin: 8px 0 10px;
+      }
+      .hero .hero-sub { font-size: 16px; color: var(--ink-2); font-weight: 500; }
+      .hero .hero-sub b { color: var(--ink); font-weight: 700; }
+      @media (max-width: 640px) {
+        .hero .hero-value { font-size: 52px; }
+        .hero .hero-sub { font-size: 14.5px; }
+      }
+
+      /* ---------- 차트 ---------- */
+      .chart-sec { border-top: 1px solid var(--line); padding-top: 18px; }
+      .chart-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 6px; }
+      .chart-head h2 { font-size: 15px; font-weight: 600; letter-spacing: -0.01em; margin: 0; }
+      .chart-head .hint { font-size: 12px; color: var(--ink-3); margin-left: auto; }
+      .chart-box { position: relative; }
+      .chart-box svg { display: block; width: 100%; height: auto; }
+      .axis-label { font-size: 11px; fill: var(--ink-3); font-family: inherit; font-variant-numeric: tabular-nums; }
+      .axis-month { font-size: 12px; fill: var(--ink-2); font-weight: 600; text-anchor: middle; font-family: inherit; }
+      .bar-value { font-size: 11.5px; fill: var(--ink-2); font-weight: 600; text-anchor: middle; font-family: inherit; font-variant-numeric: tabular-nums; }
+      .grid-line { stroke: var(--line); stroke-width: 1; }
+      .cum-line { fill: none; stroke: var(--ink); stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+      .cum-area { fill: var(--ink); opacity: .05; }
+      .crosshair { stroke: var(--ink-3); stroke-width: 1; stroke-dasharray: 3 3; }
+      .chart-tip {
+        position: absolute; pointer-events: none; z-index: 5; display: none;
+        background: var(--ink); color: #fff; padding: 9px 12px; font-size: 12.5px; line-height: 1.55;
+        white-space: nowrap; transform: translate(-50%, calc(-100% - 14px));
+      }
+      .chart-tip .t-head { font-weight: 700; font-size: 13px; margin-bottom: 2px; }
+      .chart-tip .t-row { display: flex; gap: 14px; justify-content: space-between; }
+      .chart-tip .t-row .k { color: rgba(255,255,255,.6); }
+      .chart-tip .t-row .v { font-weight: 700; }
+
+      /* ---------- 월별 스트립 ---------- */
+      .month-strip {
+        display: grid; grid-template-columns: repeat(4, 1fr);
+        border-top: 1px solid var(--line); border-bottom: 1px solid var(--line);
+        margin-top: 22px;
+      }
+      .month-cell {
+        padding: 14px 16px 13px; border: none; border-left: 1px solid var(--line);
+        background: none; cursor: pointer; font: inherit; text-align: left; color: var(--ink);
+      }
+      .month-cell:first-child { border-left: none; padding-left: 0; }
+      .month-cell:hover { background: var(--surface-2); }
+      .month-cell .m-name { font-size: 12px; color: var(--ink-2); font-weight: 600; margin-bottom: 3px; }
+      .month-cell .m-value { font-size: 21px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.15; }
+      .month-cell .m-count { font-size: 12px; color: var(--ink-3); margin-top: 2px; }
+      .month-cell.active .m-name { color: var(--ink); }
+      .month-cell.active { box-shadow: inset 0 -2px 0 var(--ink); }
+      @media (max-width: 640px) {
+        .month-strip { grid-template-columns: repeat(2, 1fr); }
+        .month-cell { padding-left: 16px; }
+        .month-cell:nth-child(odd) { border-left: none; padding-left: 0; }
+        .month-cell:nth-child(n+3) { border-top: 1px solid var(--line); }
+      }
+
+      /* ---------- 섹션 공통 ---------- */
+      section { margin-top: 40px; }
+      .sec-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 6px; }
+      .sec-head h2 { font-size: 15px; font-weight: 600; letter-spacing: -0.01em; margin: 0; }
+      .sec-head .meta { font-size: 13px; color: var(--ink-2); }
+      .sec-head .spacer { flex: 1; }
+      .sec-note { font-size: 12px; color: var(--ink-3); margin: 0 0 10px; }
+
+      /* 세그먼트 필터 + 정렬 */
+      .segmented { display: inline-flex; border: 1px solid var(--ink); }
+      .segmented button {
+        min-height: 32px; padding: 5px 13px; border: none; background: var(--bg); cursor: pointer;
+        font: inherit; font-size: 13px; font-weight: 600; color: var(--ink-2);
+      }
+      .segmented button + button { border-left: 1px solid var(--ink); }
+      .segmented button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+      select.sort {
+        min-height: 32px; padding: 5px 8px; cursor: pointer;
+        border: 1px solid var(--line); background: var(--bg); color: var(--ink);
+        font: inherit; font-size: 13px; font-weight: 600;
+      }
+
+      /* ---------- 테이블 ---------- */
+      .table-scroll { overflow: visible; }
+      @media (max-width: 760px) { .table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; } }
+      table { width: 100%; border-collapse: collapse; font-size: 13.5px; min-width: 640px; }
+      thead th {
+        text-align: right; font-size: 11px; letter-spacing: 0.08em; color: var(--ink-2); font-weight: 600;
+        padding: 9px 10px; border-bottom: 2px solid var(--ink); white-space: nowrap;
+      }
+      thead th:first-child { text-align: left; padding-left: 0; }
+      thead th:last-child { padding-right: 0; }
+      tbody td {
+        padding: 0 10px; height: 40px; border-bottom: 1px solid var(--line);
+        text-align: right; white-space: nowrap; vertical-align: middle;
+      }
+      tbody td:first-child { padding-left: 0; }
+      tbody td:last-child { padding-right: 0; }
+      td.name { text-align: left; font-weight: 700; }
+      td.name .code { font-size: 11.5px; color: var(--ink-3); font-weight: 500; margin-left: 6px; }
+      td.name .note { display: block; font-size: 11.5px; color: var(--ink-3); font-weight: 500; margin-top: 1px; white-space: normal; }
+      td.ret { font-weight: 700; }
+      td.status { text-align: right; }
+      .buyable-txt { color: var(--up); font-weight: 700; }
+      .vs-buy { color: var(--ink-2); font-size: 12.5px; margin-left: 7px; }
+      .not-buyable { color: var(--ink-3); }
+      tr.group-row td {
+        position: sticky; top: 0; z-index: 2; height: 38px;
+        background: var(--surface-2); text-align: left;
+        font-size: 13px; font-weight: 700; color: var(--ink);
+        border-bottom: 1px solid var(--line); padding-left: 0;
+      }
+      tr.group-row td .g-meta { color: var(--ink-2); font-weight: 600; margin-left: 8px; font-size: 12.5px; }
+      .empty-msg { color: var(--ink-3); font-size: 13.5px; padding: 18px 0; text-align: left; }
+
+      footer {
+        margin-top: 44px; border-top: 1px solid var(--line); padding-top: 14px;
+        color: var(--ink-3); font-size: 12px; line-height: 1.6;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="masthead">
+        <h1>주린이들의 주식방</h1>
+        <div class="spacer"></div>
+        <span class="asof num" id="asof"></span>
+        <button type="button" class="refresh-btn" id="refresh-btn">새로고침</button>
+        <button type="button" class="period-btn" id="period-toggle" aria-expanded="false" aria-controls="period-panel">
+          <span id="period-current">전체 기간</span>
+          <span class="chev" aria-hidden="true">▾</span>
+        </button>
+        <div class="period-panel" id="period-panel" hidden>
+          <div id="period-list" role="group" aria-label="기간 선택"></div>
+        </div>
+      </header>
+
+      <div class="notice" id="notice" hidden>실시간 데이터를 불러오지 못해 2026-12-03 기준 저장된 데이터를 표시하고 있습니다. 잠시 후 새로고침을 눌러 다시 시도해 주세요.</div>
+
+      <div class="hero">
+        <div class="label" id="hero-label">누적 수익</div>
+        <div class="hero-value num" id="hero-value">-</div>
+        <div class="hero-sub num" id="hero-sub"></div>
+      </div>
+
+      <div class="chart-sec">
+        <div class="chart-head">
+          <h2>월별 성과와 누적 흐름</h2>
+          <span class="hint">막대 월별 합산 · 선 누적 합산 (%p)</span>
+        </div>
+        <div class="chart-box" id="chart-box">
+          <div id="chart-combo"></div>
+          <div class="chart-tip" id="chart-tip"></div>
+        </div>
+        <div class="month-strip" id="month-strip"></div>
+      </div>
+
+      <section aria-labelledby="h-hold">
+        <div class="sec-head">
+          <h2 id="h-hold">보유 종목</h2>
+          <span class="meta num" id="hold-meta"></span>
+          <div class="spacer"></div>
+          <div class="segmented" role="group" aria-label="보유 종목 필터">
+            <button type="button" id="seg-all" aria-pressed="true">전체</button>
+            <button type="button" id="seg-buyable" aria-pressed="false">매수 가능만</button>
+          </div>
+          <select class="sort" id="hold-sort" aria-label="보유종목 정렬">
+            <option value="buyDate">매수일 최신순</option>
+            <option value="retAsc">수익률 낮은순</option>
+            <option value="retDesc">수익률 높은순</option>
+            <option value="discount">매수가 대비 할인순</option>
+          </select>
+        </div>
+        <p class="sec-note">매수 가능 = 현재가가 매수가보다 싼 종목입니다.</p>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>종목</th><th>매수일</th><th>매수가</th><th>현재가</th><th>수익률</th><th>상태</th>
+              </tr>
+            </thead>
+            <tbody id="hold-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section aria-labelledby="h-closed">
+        <div class="sec-head">
+          <h2 id="h-closed">종료 종목</h2>
+          <span class="meta num" id="closed-meta"></span>
+        </div>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>종목</th><th>매수일</th><th>매수가</th><th>매도일</th><th>매도가</th><th>보유일</th><th>종료 수익률</th>
+              </tr>
+            </thead>
+            <tbody id="closed-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <footer>
+        수익률은 종목별 단순 수익률이며, 기간별 누적 수익은 종료 종목 수익률의 단순 합산(%p)입니다. 실제 계좌 수익률(비중·수수료·세금 반영)과 다를 수 있습니다.
+      </footer>
+    </div>
+
+    <script>
+      var SNAPSHOT = {"holdings":[{"buyDate":"2026-11-24","name":"YG PLUS","code":"037270","buy":3150.0,"cur":3420.0,"curRet":8.57,"sellDate":"","sell":null,"endRet":null,"note":""},{"buyDate":"2026-11-18","name":"아모레퍼시픽","code":"090430","buy":136000.0,"cur":141600.0,"curRet":4.12,"sellDate":"","sell":null,"endRet":null,"note":""},{"buyDate":"2026-10-28","name":"엠씨넥스","code":"097520","buy":20750.0,"cur":16490.0,"curRet":-20.53,"sellDate":"","sell":null,"endRet":null,"note":""},{"buyDate":"2026-10-14","name":"보원케미칼","code":"0010F0","buy":3290.0,"cur":2490.0,"curRet":-24.32,"sellDate":"","sell":null,"endRet":null,"note":""},{"buyDate":"2026-10-14","name":"필에너지","code":"378340","buy":12350.0,"cur":10210.0,"curRet":-17.33,"sellDate":"","sell":null,"endRet":null,"note":""},{"buyDate":"2026-10-07","name":"그린광학","code":"0015G0","buy":15900.0,"cur":10560.0,"curRet":-33.58,"sellDate":"","sell":null,"endRet":null,"note":""},{"buyDate":"2026-10-06","name":"한화엔진","code":"082740","buy":48700.0,"cur":28700.0,"curRet":-41.07,"sellDate":"","sell":null,"endRet":null,"note":""},{"buyDate":"2026-09-30","name":"파마리서치","code":"214450","buy":315000.0,"cur":273000.0,"curRet":-13.33,"sellDate":"","sell":null,"endRet":null,"note":""},{"buyDate":"2026-09-23","name":"아난티","code":"025980","buy":5200.0,"cur":3670.0,"curRet":-29.42,"sellDate":"","sell":null,"endRet":null,"note":"2620 매수 2235 추매"},{"buyDate":"2026-09-11","name":"아이큐어","code":"175250","buy":1820.0,"cur":1434.0,"curRet":-21.21,"sellDate":"","sell":null,"endRet":null,"note":""},{"buyDate":"2026-09-10","name":"두산밥캣","code":"241560","buy":63000.0,"cur":49350.0,"curRet":-21.67,"sellDate":"","sell":null,"endRet":null,"note":""},{"buyDate":"2026-09-02","name":"남해화학","code":"025860","buy":6460.0,"cur":5530.0,"curRet":-14.4,"sellDate":"","sell":null,"endRet":null,"note":""},{"buyDate":"2026-08-26","name":"현대차","code":"005380","buy":424000.0,"cur":280000.0,"curRet":-33.96,"sellDate":"","sell":null,"endRet":null,"note":"430000매수, 418000 추매"},{"buyDate":"2026-08-18","name":"피제이메탈","code":"128660","buy":3065.0,"cur":2285.0,"curRet":-25.45,"sellDate":"","sell":null,"endRet":null,"note":""}],"closed":[{"buyDate":"2026-11-19","name":"키다리스튜디오","code":"020120","buy":3500.0,"cur":3670.0,"curRet":4.86,"sellDate":"2026-11-24","sell":3600.0,"endRet":2.86,"note":""},{"buyDate":"2026-09-22","name":"삼현","code":"437730","buy":53600.0,"cur":70100.0,"curRet":30.78,"sellDate":"2026-11-24","sell":62000.0,"endRet":15.67,"note":""},{"buyDate":"2026-10-14","name":"레이저쎌","code":"412350","buy":5700.0,"cur":4570.0,"curRet":-19.82,"sellDate":"2026-10-20","sell":5900.0,"endRet":3.51,"note":""},{"buyDate":"2026-10-16","name":"토마토시스템","code":"393210","buy":3255.0,"cur":3000.0,"curRet":-7.83,"sellDate":"2026-10-20","sell":3490.0,"endRet":7.22,"note":""},{"buyDate":"2026-10-14","name":"보원케미칼","code":"0010F0","buy":3290.0,"cur":2490.0,"curRet":-24.32,"sellDate":"2026-10-19","sell":3500.0,"endRet":6.38,"note":""},{"buyDate":"2026-10-07","name":"삼표시멘트","code":"038500","buy":7220.0,"cur":6030.0,"curRet":-16.48,"sellDate":"2026-10-12","sell":8000.0,"endRet":10.8,"note":""},{"buyDate":"2026-09-28","name":"에스엠벡셀","code":"010580","buy":2430.0,"cur":2400.0,"curRet":-1.23,"sellDate":"2026-10-08","sell":2500.0,"endRet":2.88,"note":"2670 매수 2570 추매"},{"buyDate":"2026-09-30","name":"LG전자","code":"066570","buy":211000.0,"cur":164000.0,"curRet":-22.27,"sellDate":"2026-09-30","sell":230000.0,"endRet":9.0,"note":""},{"buyDate":"2026-09-28","name":"넥스틸","code":"092790","buy":13760.0,"cur":8680.0,"curRet":-36.92,"sellDate":"2026-09-30","sell":14200.0,"endRet":3.2,"note":""},{"buyDate":"2026-09-22","name":"한선엔지니어링","code":"452280","buy":13440.0,"cur":11790.0,"curRet":-12.28,"sellDate":"2026-09-30","sell":14000.0,"endRet":4.17,"note":"눌림매수 / 61500 추매"},{"buyDate":"2026-09-23","name":"코리아써키트","code":"007810","buy":65300.0,"cur":82000.0,"curRet":25.57,"sellDate":"2026-09-28","sell":68500.0,"endRet":4.9,"note":""},{"buyDate":"2026-09-28","name":"쎄트렉아이","code":"099320","buy":78300.0,"cur":90000.0,"curRet":14.94,"sellDate":"2026-09-28","sell":82300.0,"endRet":5.11,"note":""},{"buyDate":"2026-09-28","name":"카페24","code":"042000","buy":18200.0,"cur":17380.0,"curRet":-4.51,"sellDate":"2026-09-28","sell":18700.0,"endRet":2.75,"note":""},{"buyDate":"2026-09-18","name":"아톤","code":"158430","buy":5760.0,"cur":7050.0,"curRet":22.4,"sellDate":"2026-09-23","sell":5930.0,"endRet":2.95,"note":"5850매수, 5660추매"},{"buyDate":"2026-09-14","name":"지투파워","code":"388050","buy":10300.0,"cur":8490.0,"curRet":-17.57,"sellDate":"2026-09-22","sell":10800.0,"endRet":4.85,"note":""},{"buyDate":"2026-09-21","name":"계양전기","code":"012200","buy":3850.0,"cur":3230.0,"curRet":-16.1,"sellDate":"2026-09-22","sell":4000.0,"endRet":3.9,"note":""},{"buyDate":"2026-09-21","name":"일진전기","code":"103590","buy":73500.0,"cur":69100.0,"curRet":-5.99,"sellDate":"2026-09-22","sell":76600.0,"endRet":4.22,"note":""},{"buyDate":"2026-09-01","name":"KCTC","code":"009070","buy":4065.0,"cur":3600.0,"curRet":-11.44,"sellDate":"2026-09-21","sell":4220.0,"endRet":3.81,"note":""},{"buyDate":"2026-09-15","name":"레메디","code":"387690","buy":15800.0,"cur":10740.0,"curRet":-32.03,"sellDate":"2026-09-21","sell":16330.0,"endRet":3.35,"note":""},{"buyDate":"2026-09-17","name":"한울반도체","code":"320000","buy":10800.0,"cur":5380.0,"curRet":-50.19,"sellDate":"2026-09-18","sell":11130.0,"endRet":3.06,"note":""},{"buyDate":"2026-09-18","name":"한화시스템","code":"272210","buy":77000.0,"cur":68400.0,"curRet":-11.17,"sellDate":"2026-09-18","sell":80000.0,"endRet":3.9,"note":""},{"buyDate":"2026-09-15","name":"한국피아이엠","code":"448900","buy":52100.0,"cur":61000.0,"curRet":17.08,"sellDate":"2026-09-18","sell":55000.0,"endRet":5.57,"note":""},{"buyDate":"2026-09-11","name":"고영","code":"098460","buy":28100.0,"cur":27550.0,"curRet":-1.96,"sellDate":"2026-09-18","sell":30150.0,"endRet":7.3,"note":""},{"buyDate":"2026-09-15","name":"삼현","code":"437730","buy":48500.0,"cur":70100.0,"curRet":44.54,"sellDate":"2026-09-18","sell":51000.0,"endRet":5.15,"note":""},{"buyDate":"2026-09-14","name":"미래에셋생명","code":"085620","buy":19900.0,"cur":25150.0,"curRet":26.38,"sellDate":"2026-09-17","sell":20500.0,"endRet":3.02,"note":""},{"buyDate":"2026-09-15","name":"에어레인","code":"163280","buy":3830.0,"cur":3930.0,"curRet":2.61,"sellDate":"2026-09-17","sell":4000.0,"endRet":4.44,"note":""},{"buyDate":"2026-09-10","name":"한텍","code":"098070","buy":25420.0,"cur":15650.0,"curRet":-38.43,"sellDate":"2026-09-16","sell":27000.0,"endRet":6.22,"note":"26900매수 25850 추매 23500 추매"},{"buyDate":"2026-09-14","name":"엔비알모션","code":"0004V0","buy":5950.0,"cur":4810.0,"curRet":-19.16,"sellDate":"2026-09-16","sell":6050.0,"endRet":1.68,"note":""},{"buyDate":"2026-09-14","name":"더핑크퐁컴퍼니","code":"403850","buy":12500.0,"cur":11170.0,"curRet":-10.64,"sellDate":"2026-09-15","sell":12900.0,"endRet":3.2,"note":""},{"buyDate":"2026-09-09","name":"에이치브이엠","code":"295310","buy":50200.0,"cur":65800.0,"curRet":31.08,"sellDate":"2026-09-10","sell":52000.0,"endRet":3.59,"note":""},{"buyDate":"2026-09-10","name":"우리로","code":"046970","buy":6600.0,"cur":7150.0,"curRet":8.33,"sellDate":"2026-09-10","sell":6800.0,"endRet":3.03,"note":""},{"buyDate":"2026-09-10","name":"지투파워","code":"388050","buy":11020.0,"cur":8490.0,"curRet":-22.96,"sellDate":"2026-09-10","sell":11500.0,"endRet":4.36,"note":""},{"buyDate":"2026-09-09","name":"삼현","code":"437730","buy":33150.0,"cur":70100.0,"curRet":111.46,"sellDate":"2026-09-09","sell":40000.0,"endRet":20.66,"note":""},{"buyDate":"2026-09-09","name":"삼미금속","code":"012210","buy":10030.0,"cur":7400.0,"curRet":-26.22,"sellDate":"2026-09-09","sell":12000.0,"endRet":19.64,"note":""},{"buyDate":"2026-09-01","name":"에스투더블유","code":"488280","buy":10070.0,"cur":13220.0,"curRet":31.28,"sellDate":"2026-09-09","sell":10700.0,"endRet":6.26,"note":"10540 매수, 9610 추매"},{"buyDate":"2026-09-08","name":"NHN","code":"181710","buy":61100.0,"cur":67300.0,"curRet":10.15,"sellDate":"2026-09-09","sell":61800.0,"endRet":1.15,"note":"62000매수, 60000 추매"},{"buyDate":"2026-09-08","name":"삼현","code":"437730","buy":33850.0,"cur":70100.0,"curRet":107.09,"sellDate":"2026-09-08","sell":34300.0,"endRet":1.33,"note":""},{"buyDate":"2026-09-08","name":"덕산테코피아","code":"317330","buy":12600.0,"cur":9500.0,"curRet":-24.6,"sellDate":"2026-09-08","sell":13860.0,"endRet":10.0,"note":""},{"buyDate":"2026-08-14","name":"보성파워텍","code":"006910","buy":7520.0,"cur":5010.0,"curRet":-33.38,"sellDate":"2026-09-08","sell":7800.0,"endRet":3.72,"note":"7800 매수, 7350 추매, 7480 추매"},{"buyDate":"2026-09-07","name":"현대로템","code":"064350","buy":128100.0,"cur":75500.0,"curRet":-41.06,"sellDate":"2026-09-08","sell":131400.0,"endRet":2.58,"note":""},{"buyDate":"2026-09-01","name":"아주IB투자","code":"027360","buy":3190.0,"cur":3360.0,"curRet":5.33,"sellDate":"2026-09-08","sell":3215.0,"endRet":0.78,"note":"우하 3225 매수, 3160 추매"},{"buyDate":"2026-08-19","name":"제너셈","code":"217190","buy":7000.0,"cur":5740.0,"curRet":-18.0,"sellDate":"2026-09-07","sell":7400.0,"endRet":5.71,"note":""},{"buyDate":"2026-09-02","name":"두산퓨얼셀","code":"336260","buy":40000.0,"cur":32950.0,"curRet":-17.63,"sellDate":"2026-09-04","sell":42500.0,"endRet":6.25,"note":""},{"buyDate":"2026-08-28","name":"에스오에스랩","code":"464080","buy":9900.0,"cur":9510.0,"curRet":-3.94,"sellDate":"2026-09-04","sell":10200.0,"endRet":3.03,"note":""},{"buyDate":"2026-09-01","name":"덕산하이메탈","code":"077360","buy":10000.0,"cur":8770.0,"curRet":-12.3,"sellDate":"2026-09-02","sell":10400.0,"endRet":4.0,"note":"10000 매수"},{"buyDate":"2026-08-28","name":"덕산하이메탈","code":"077360","buy":10000.0,"cur":8770.0,"curRet":-12.3,"sellDate":"2026-08-31","sell":10300.0,"endRet":3.0,"note":"10000 매수"},{"buyDate":"2026-08-26","name":"삼성전기","code":"009150","buy":1345000.0,"cur":1060000.0,"curRet":-21.19,"sellDate":"2026-08-31","sell":1386000.0,"endRet":3.05,"note":""},{"buyDate":"2026-08-14","name":"엑스게이트","code":"356680","buy":12900.0,"cur":25850.0,"curRet":100.39,"sellDate":"2026-08-28","sell":13140.0,"endRet":1.86,"note":""},{"buyDate":"2026-08-27","name":"갤럭시아머니트리","code":"094480","buy":6000.0,"cur":4980.0,"curRet":-17.0,"sellDate":"2026-08-28","sell":6300.0,"endRet":5.0,"note":"6010 매수"},{"buyDate":"2026-08-27","name":"두산에너빌리티","code":"034020","buy":84500.0,"cur":54700.0,"curRet":-35.27,"sellDate":"2026-08-27","sell":86500.0,"endRet":2.37,"note":"84600 매수함, 리스크관리차원에서 절반 매도"},{"buyDate":"2026-08-25","name":"남해화학","code":"025860","buy":5970.0,"cur":5530.0,"curRet":-7.37,"sellDate":"2026-08-28","sell":6400.0,"endRet":7.2,"note":"5960 매수"},{"buyDate":"2026-08-26","name":"아주ib투자","code":"027360","buy":3310.0,"cur":3360.0,"curRet":1.51,"sellDate":"2026-08-27","sell":3445.0,"endRet":4.08,"note":"늦어서 3330 매수"},{"buyDate":"2026-08-26","name":"삼성전기","code":"009150","buy":1345000.0,"cur":1060000.0,"curRet":-21.19,"sellDate":"2026-08-27","sell":1390000.0,"endRet":3.35,"note":"돈없어서 매수 못함"},{"buyDate":"2026-08-20","name":"두산테스나","code":"131970","buy":80400.0,"cur":77800.0,"curRet":-3.23,"sellDate":"2026-08-27","sell":83000.0,"endRet":3.23,"note":"81800 매수, 79000 추매, 시드만드려고 일찍 팜"},{"buyDate":"2026-08-25","name":"테스","code":"095610","buy":140200.0,"cur":96100.0,"curRet":-31.46,"sellDate":"2026-08-27","sell":144000.0,"endRet":2.71,"note":"144000에 못팔아서 142000에 매도함"},{"buyDate":"2026-08-25","name":"아주IB투자","code":"027360","buy":3260.0,"cur":3360.0,"curRet":3.07,"sellDate":"2026-08-25","sell":3360.0,"endRet":3.07,"note":"3260 매수"},{"buyDate":"2026-08-18","name":"엔비알모션","code":"0004V0","buy":6600.0,"cur":4810.0,"curRet":-27.12,"sellDate":"2026-08-19","sell":7300.0,"endRet":10.61,"note":"6600 매수"},{"buyDate":"2026-08-14","name":"가온전선","code":"000500","buy":165000.0,"cur":278000.0,"curRet":68.48,"sellDate":"2026-08-18","sell":173000.0,"endRet":4.85,"note":"167100 추가 매수 콜"},{"buyDate":"2026-08-12","name":"SFA반도체","code":"036540","buy":6150.0,"cur":9080.0,"curRet":47.64,"sellDate":"2026-08-18","sell":6350.0,"endRet":3.25,"note":"6170 매수"},{"buyDate":"2026-08-11","name":"코오롱인더","code":"120110","buy":57300.0,"cur":37300.0,"curRet":-34.9,"sellDate":"2026-08-14","sell":58000.0,"endRet":1.22,"note":"57000 매수"},{"buyDate":"2026-08-13","name":"테스","code":"095610","buy":147000.0,"cur":96100.0,"curRet":-34.63,"sellDate":"2026-08-14","sell":150600.0,"endRet":2.45,"note":"147100 매수"},{"buyDate":"2026-08-12","name":"엑스게이트","code":"356680","buy":12500.0,"cur":25850.0,"curRet":106.8,"sellDate":"2026-08-13","sell":13000.0,"endRet":4.0,"note":"시외매수"},{"buyDate":"2026-08-12","name":"아주IB투자","code":"027360","buy":3420.0,"cur":3360.0,"curRet":-1.75,"sellDate":"2026-08-13","sell":4585.0,"endRet":34.06,"note":"출장가는길 매수못함, 상한가"},{"buyDate":"2026-08-13","name":"태웅","code":"044490","buy":33800.0,"cur":20600.0,"curRet":-39.05,"sellDate":"2026-08-13","sell":36500.0,"endRet":7.99,"note":"33800 매수"},{"buyDate":"2026-08-11","name":"SK텔레콤","code":"017670","buy":84800.0,"cur":71100.0,"curRet":-16.16,"sellDate":"2026-08-12","sell":88600.0,"endRet":4.48,"note":"85000 매수"},{"buyDate":"2026-08-11","name":"아모텍","code":"052710","buy":13850.0,"cur":14140.0,"curRet":2.09,"sellDate":"2026-08-12","sell":14360.0,"endRet":3.68,"note":"13850 매수, 15000까지 감"},{"buyDate":"2026-08-11","name":"삼성전기","code":"009150","buy":1290000.0,"cur":1060000.0,"curRet":-17.83,"sellDate":"2026-08-12","sell":1400000.0,"endRet":8.53,"note":"비싸서 못삼"},{"buyDate":"2026-08-10","name":"코오롱인더","code":"120110","buy":57300.0,"cur":37300.0,"curRet":-34.9,"sellDate":"2026-08-11","sell":60300.0,"endRet":5.24,"note":"57,800 매수"},{"buyDate":"2026-08-10","name":"아주IB투자","code":"027360","buy":3590.0,"cur":3360.0,"curRet":-6.41,"sellDate":"2026-08-11","sell":3710.0,"endRet":3.34,"note":"3590 매수, 3860까지 감"},{"buyDate":"2026-08-10","name":"에스투더블유","code":"488280","buy":11300.0,"cur":13220.0,"curRet":16.99,"sellDate":"2026-08-11","sell":11700.0,"endRet":3.54,"note":"11,400 매수"}]};
+
+      var fmt = function (n) { return n == null ? "-" : Math.round(n).toLocaleString("ko-KR"); };
+      var pct = function (n, digits) {
+        if (n == null) return "-";
+        var v = digits != null ? n.toFixed(digits) : String(Math.round(n * 100) / 100);
+        return (n > 0 ? "+" : "") + v + "%";
+      };
+      var pp = function (n, digits) { return pct(n, digits).replace("%", "%p"); };
+      var cls = function (n) { return n > 0 ? "up" : (n < 0 ? "down" : ""); };
+      var esc = function (s) {
+        return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+          return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+        });
+      };
+      var daysBetween = function (a, b) {
+        var d = (new Date(b) - new Date(a)) / 86400000;
+        return isNaN(d) ? null : Math.round(d);
+      };
+
+      var holdings = [];
+      var closedList = [];
+      var monthKeys = [];
+      var monthStats = [];
+      var cumByMonth = [];
+      var totalSum = 0;
+      var totalWins = 0;
+      var monthLabel = function (key) {
+        var p = key.split("-");
+        return p[0] + "년 " + Number(p[1]) + "월";
+      };
+
+      /* ---------- 월 집계 (가져온 데이터에서 직접 계산) ---------- */
+      function computeStats() {
+        var months = {};
+        closedList.forEach(function (c) {
+          if (!c.sellDate) return;
+          var key = c.sellDate.slice(0, 7);
+          if (!months[key]) months[key] = [];
+          months[key].push(c);
+        });
+        monthKeys = Object.keys(months).sort();
+        monthStats = monthKeys.map(function (k) {
+          var list = months[k];
+          var sum = list.reduce(function (a, c) { return a + (c.endRet || 0); }, 0);
+          var wins = list.filter(function (c) { return (c.endRet || 0) > 0; }).length;
+          return { key: k, list: list, sum: sum, n: list.length, wins: wins, avg: list.length ? sum / list.length : 0 };
+        });
+        cumByMonth = [];
+        var acc = 0;
+        monthStats.forEach(function (m) { acc += m.sum; cumByMonth.push(acc); });
+        totalSum = cumByMonth.length ? cumByMonth[cumByMonth.length - 1] : 0;
+        totalWins = closedList.filter(function (c) { return (c.endRet || 0) > 0; }).length;
+      }
+
+      /* ---------- 데이터 기준 시각 ---------- */
+      function pad2(n) { return (n < 10 ? "0" : "") + n; }
+      function setAsofLoading() {
+        document.getElementById("asof").textContent = "불러오는 중…";
+      }
+      function setAsofLive(d) {
+        document.getElementById("asof").textContent =
+          "마지막 업데이트: " + d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()) +
+          " " + pad2(d.getHours()) + ":" + pad2(d.getMinutes());
+      }
+      function setAsofSnapshot() {
+        document.getElementById("asof").textContent = "마지막 업데이트: 2026-12-03 00:00 (저장된 데이터)";
+      }
+
+      var selectedPeriod = "all";
+
+      function periodList() {
+        if (selectedPeriod === "all") return closedList.slice();
+        return closedList.filter(function (c) { return c.sellDate && c.sellDate.slice(0, 7) === selectedPeriod; });
+      }
+
+      /* ---------- 히어로 ---------- */
+      function renderHero() {
+        var labelEl = document.getElementById("hero-label");
+        var valueEl = document.getElementById("hero-value");
+        var subEl = document.getElementById("hero-sub");
+        if (selectedPeriod === "all") {
+          var avg = closedList.length ? totalSum / closedList.length : 0;
+          var winRate = closedList.length ? Math.round(totalWins / closedList.length * 100) : 0;
+          var first = monthKeys[0].split("-"), lastK = monthKeys[monthKeys.length - 1].split("-");
+          var range = first[0] + "." + first[1] + "–" + Number(lastK[1]);
+          labelEl.textContent = "누적 수익";
+          valueEl.innerHTML = '<span class="' + cls(totalSum) + '">' + pp(totalSum, 2) + "</span>";
+          subEl.innerHTML = "<b>" + closedList.length + "건</b> · 평균 <b>" + pct(avg, 2) + "</b> · 승률 <b>" + winRate + "%</b> · " + range;
+        } else {
+          var m = monthStats.filter(function (x) { return x.key === selectedPeriod; })[0];
+          var wr = m.n ? Math.round(m.wins / m.n * 100) : 0;
+          labelEl.textContent = monthLabel(selectedPeriod) + " 수익";
+          valueEl.innerHTML = '<span class="' + cls(m.sum) + '">' + pp(m.sum, 2) + "</span>";
+          subEl.innerHTML = "<b>" + m.n + "건</b> · 평균 <b>" + pct(m.avg, 2) + "</b> · 승률 <b>" + wr + "%</b> · 누적 <b>" + pp(cumByMonth[monthKeys.indexOf(selectedPeriod)], 2) + "</b>";
+        }
+      }
+
+      /* ---------- 기간 선택 ---------- */
+      function selectPeriod(key) {
+        selectedPeriod = key;
+        var labelFor = key === "all" ? "전체 기간" : monthLabel(key);
+        document.getElementById("period-current").textContent = labelFor;
+        Array.prototype.forEach.call(document.querySelectorAll("[data-period]"), function (el) {
+          el.setAttribute("aria-pressed", String(el.getAttribute("data-period") === key));
+        });
+        Array.prototype.forEach.call(document.querySelectorAll(".month-cell"), function (el) {
+          el.classList.toggle("active", el.getAttribute("data-month") === key);
+        });
+        renderHero();
+        renderClosed();
+      }
+
+      function buildPeriodPanel() {
+        var listEl = document.getElementById("period-list");
+        var defs = [{ key: "all", label: "전체 기간", sum: totalSum }].concat(monthStats.map(function (m) {
+          return { key: m.key, label: monthLabel(m.key), sum: m.sum };
+        }));
+        listEl.innerHTML = defs.map(function (d) {
+          return '<button type="button" class="period-item" data-period="' + d.key + '" aria-pressed="' + (d.key === selectedPeriod) + '">' +
+            "<span>" + d.label + '</span><span class="p-sum num"><span class="' + cls(d.sum) + '">' + pp(d.sum, 2) + "</span></span></button>";
+        }).join("");
+      }
+
+      (function () {
+        var listEl = document.getElementById("period-list");
+        var toggleBtn = document.getElementById("period-toggle");
+        var panel = document.getElementById("period-panel");
+        toggleBtn.addEventListener("click", function (e) {
+          e.stopPropagation();
+          var isOpen = !panel.hidden;
+          panel.hidden = isOpen;
+          toggleBtn.setAttribute("aria-expanded", String(!isOpen));
+        });
+        document.addEventListener("click", function (e) {
+          if (!panel.hidden && !panel.contains(e.target)) {
+            panel.hidden = true;
+            toggleBtn.setAttribute("aria-expanded", "false");
+          }
+        });
+        listEl.addEventListener("click", function (e) {
+          var btn = e.target.closest("[data-period]");
+          if (!btn) return;
+          selectPeriod(btn.getAttribute("data-period"));
+          panel.hidden = true;
+          toggleBtn.setAttribute("aria-expanded", "false");
+        });
+      })();
+
+      /* ---------- 콤보 차트 ---------- */
+      function renderChart() {
+        if (!monthStats.length) { document.getElementById("chart-combo").innerHTML = ""; return; }
+        var W = 960, H = 340, PL = 50, PR = 14, PT = 26, PB = 32;
+        var plotW = W - PL - PR, plotH = H - PT - PB;
+        var maxCum = totalSum * 1.07;
+        var maxBar = Math.max.apply(null, monthStats.map(function (m) { return m.sum; }));
+        var n = monthStats.length;
+        var cx = function (i) { return PL + plotW * (i + 0.5) / n; };
+        var yCum = function (v) { return PT + plotH * (1 - v / maxCum); };
+        var barH = function (v) { return plotH * 0.52 * (v / maxBar); };
+        var base = PT + plotH;
+        var s = "";
+        [0, 0.25, 0.5, 0.75, 1].forEach(function (f) {
+          var gv = maxCum * f, gy = yCum(gv);
+          s += '<line class="grid-line" x1="' + PL + '" y1="' + gy.toFixed(1) + '" x2="' + (W - PR) + '" y2="' + gy.toFixed(1) + '"/>' +
+               '<text class="axis-label" x="' + (PL - 7) + '" y="' + (gy + 3.5).toFixed(1) + '" text-anchor="end">' + Math.round(gv) + "</text>";
+        });
+        monthStats.forEach(function (m, i) {
+          var bh = barH(m.sum);
+          var bw = Math.min(150, plotW / n * 0.52);
+          s += '<rect fill="var(--bar)" x="' + (cx(i) - bw / 2).toFixed(1) + '" y="' + (base - bh).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + bh.toFixed(1) + '"/>';
+          s += '<text class="bar-value" x="' + cx(i) + '" y="' + (base - bh - 7).toFixed(1) + '">' + pp(m.sum, 1) + "</text>";
+          s += '<text class="axis-month" x="' + cx(i) + '" y="' + (H - 10) + '">' + Number(m.key.split("-")[1]) + "월</text>";
+        });
+        var line = monthStats.map(function (m, i) { return (i ? "L" : "M") + cx(i).toFixed(1) + "," + yCum(cumByMonth[i]).toFixed(1); }).join(" ");
+        s += '<path class="cum-area" d="' + line + " L" + cx(n - 1).toFixed(1) + "," + base + " L" + cx(0).toFixed(1) + "," + base + ' Z"/>';
+        s += '<path class="cum-line" d="' + line + '"/>';
+        s += '<circle id="chart-hover-dot" cx="' + cx(n - 1) + '" cy="' + yCum(cumByMonth[n - 1]) + '" r="4" fill="var(--up)" style="display:none"/>';
+        s += '<circle cx="' + cx(n - 1) + '" cy="' + yCum(cumByMonth[n - 1]) + '" r="4.5" fill="var(--up)"/>';
+        s += '<line class="crosshair" id="chart-cross" x1="0" y1="' + PT + '" x2="0" y2="' + base + '" style="display:none"/>';
+        monthStats.forEach(function (m, i) {
+          s += '<rect class="hover-zone" data-i="' + i + '" x="' + (PL + plotW * i / n).toFixed(1) + '" y="0" width="' + (plotW / n).toFixed(1) + '" height="' + H + '" fill="transparent"/>';
+        });
+        document.getElementById("chart-combo").innerHTML =
+          '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="월별 막대와 누적 곡선 콤보 차트">' + s + "</svg>";
+
+        var box = document.getElementById("chart-box");
+        var tip = document.getElementById("chart-tip");
+        var svg = box.querySelector("svg");
+        var cross = document.getElementById("chart-cross");
+        var dot = document.getElementById("chart-hover-dot");
+        function showTip(i) {
+          var m = monthStats[i];
+          var rect = box.getBoundingClientRect();
+          var px = cx(i) / W * rect.width;
+          var py = yCum(cumByMonth[i]) / H * rect.height;
+          tip.innerHTML = '<div class="t-head">' + monthLabel(m.key) + "</div>" +
+            '<div class="t-row"><span class="k">합산</span><span class="v num">' + pp(m.sum, 2) + "</span></div>" +
+            '<div class="t-row"><span class="k">건수</span><span class="v num">' + m.n + "건</span></div>" +
+            '<div class="t-row"><span class="k">누적</span><span class="v num">' + pp(cumByMonth[i], 2) + "</span></div>";
+          tip.style.display = "block";
+          tip.style.left = Math.max(70, Math.min(rect.width - 70, px)) + "px";
+          tip.style.top = py + "px";
+          cross.setAttribute("x1", cx(i)); cross.setAttribute("x2", cx(i));
+          cross.style.display = "";
+          dot.setAttribute("cx", cx(i)); dot.setAttribute("cy", yCum(cumByMonth[i]));
+          dot.style.display = "";
+        }
+        function hideTip() {
+          tip.style.display = "none";
+          cross.style.display = "none";
+          dot.style.display = "none";
+        }
+        svg.addEventListener("pointermove", function (e) {
+          var t = e.target;
+          if (t.classList && t.classList.contains("hover-zone")) showTip(Number(t.getAttribute("data-i")));
+        });
+        svg.addEventListener("pointerleave", hideTip);
+        svg.addEventListener("click", function (e) {
+          var t = e.target;
+          if (t.classList && t.classList.contains("hover-zone")) showTip(Number(t.getAttribute("data-i")));
+        });
+      }
+
+      /* ---------- 월별 스트립 ---------- */
+      function renderMonthStrip() {
+        var strip = document.getElementById("month-strip");
+        strip.innerHTML = monthStats.map(function (m) {
+          return '<button type="button" class="month-cell" data-month="' + m.key + '">' +
+            '<div class="m-name">' + Number(m.key.split("-")[1]) + "월</div>" +
+            '<div class="m-value num ' + cls(m.sum) + '">' + pp(m.sum, 2) + "</div>" +
+            '<div class="m-count num">' + m.n + "건 종료</div></button>";
+        }).join("");
+        Array.prototype.forEach.call(strip.querySelectorAll(".month-cell"), function (el) {
+          el.classList.toggle("active", el.getAttribute("data-month") === selectedPeriod);
+        });
+      }
+      document.getElementById("month-strip").addEventListener("click", function (e) {
+        var cell = e.target.closest("[data-month]");
+        if (!cell) return;
+        var key = cell.getAttribute("data-month");
+        selectPeriod(selectedPeriod === key ? "all" : key);
+      });
+
+      /* ---------- 보유 종목 테이블 ---------- */
+      var buyableOnly = false;
+      function isBuyable(h) { return h.cur != null && h.buy != null && h.cur < h.buy; }
+      function renderHoldings() {
+        var sort = document.getElementById("hold-sort").value;
+        var list = holdings.filter(function (h) { return !buyableOnly || isBuyable(h); });
+        list.sort(function (a, b) {
+          if (sort === "retAsc") return (a.curRet || 0) - (b.curRet || 0);
+          if (sort === "retDesc") return (b.curRet || 0) - (a.curRet || 0);
+          if (sort === "discount") {
+            var da = a.buy ? (a.cur - a.buy) / a.buy : 0, db = b.buy ? (b.cur - b.buy) / b.buy : 0;
+            return da - db;
+          }
+          return a.buyDate < b.buyDate ? 1 : -1;
+        });
+        var holdRets = holdings.map(function (h) { return h.curRet; }).filter(function (v) { return v != null; });
+        var holdAvg = holdRets.reduce(function (a, b) { return a + b; }, 0) / holdRets.length;
+        var buyableCount = holdings.filter(isBuyable).length;
+        document.getElementById("hold-meta").textContent =
+          holdings.length + "종목 · 평균 " + pct(holdAvg, 1) + " · 매수 가능 " + buyableCount + "종목";
+        document.getElementById("hold-body").innerHTML = list.length ? list.map(function (h) {
+          var buyable = isBuyable(h);
+          var diffPct = h.buy ? (h.cur - h.buy) / h.buy * 100 : null;
+          var status = buyable
+            ? '<span class="buyable-txt">매수 가능</span><span class="vs-buy num">매수가 대비 ' + pct(diffPct, 1) + "</span>"
+            : '<span class="not-buyable">매수가 초과</span><span class="vs-buy num">매수가 대비 ' + pct(diffPct, 1) + "</span>";
+          return "<tr>" +
+            '<td class="name">' + h.name + '<span class="code num">' + h.code + "</span>" +
+            (h.note ? '<span class="note">' + h.note + "</span>" : "") + "</td>" +
+            '<td><span class="num">' + esc(h.buyDate) + "</span></td>" +
+            '<td><span class="num">' + fmt(h.buy) + "원</span></td>" +
+            '<td><span class="num">' + fmt(h.cur) + "원</span></td>" +
+            '<td class="ret num ' + cls(h.curRet) + '">' + pct(h.curRet, 2) + "</td>" +
+            '<td class="status">' + status + "</td>" +
+            "</tr>";
+        }).join("") : '<tr><td colspan="6" class="empty-msg">조건에 맞는 종목이 없습니다.</td></tr>';
+      }
+      document.getElementById("seg-all").addEventListener("click", function () {
+        buyableOnly = false;
+        this.setAttribute("aria-pressed", "true");
+        document.getElementById("seg-buyable").setAttribute("aria-pressed", "false");
+        renderHoldings();
+      });
+      document.getElementById("seg-buyable").addEventListener("click", function () {
+        buyableOnly = true;
+        this.setAttribute("aria-pressed", "true");
+        document.getElementById("seg-all").setAttribute("aria-pressed", "false");
+        renderHoldings();
+      });
+      document.getElementById("hold-sort").addEventListener("change", renderHoldings);
+
+      /* ---------- 종료 종목 테이블 (월별 그룹) ---------- */
+      function renderClosed() {
+        var list = periodList();
+        document.getElementById("closed-meta").textContent = list.length + "건 · 매도일 최신순";
+        if (!list.length) {
+          document.getElementById("closed-body").innerHTML =
+            '<tr><td colspan="7" class="empty-msg">해당 기간에 종료된 종목이 없습니다.</td></tr>';
+          return;
+        }
+        var groups = {};
+        list.forEach(function (c) {
+          var key = c.sellDate.slice(0, 7);
+          if (!groups[key]) groups[key] = [];
+          groups[key].push(c);
+        });
+        var keys = Object.keys(groups).sort().reverse();
+        var html = "";
+        keys.forEach(function (key) {
+          var rows = groups[key].slice().sort(function (a, b) { return a.sellDate < b.sellDate ? 1 : -1; });
+          var sum = rows.reduce(function (a, c) { return a + (c.endRet || 0); }, 0);
+          html += '<tr class="group-row"><td colspan="7">' + monthLabel(key) +
+            '<span class="g-meta num">' + rows.length + '건 · <span class="' + cls(sum) + '">' + pp(sum, 2) + "</span></span></td></tr>";
+          html += rows.map(function (c) {
+            var d = daysBetween(c.buyDate, c.sellDate);
+            return "<tr>" +
+              '<td class="name">' + c.name + '<span class="code num">' + c.code + "</span></td>" +
+              '<td><span class="num">' + esc(c.buyDate) + "</span></td>" +
+              '<td><span class="num">' + fmt(c.buy) + "원</span></td>" +
+              '<td><span class="num">' + esc(c.sellDate) + "</span></td>" +
+              '<td><span class="num">' + fmt(c.sell) + "원</span></td>" +
+              '<td><span class="num">' + (d == null ? "-" : d + "일") + "</span></td>" +
+              '<td class="ret num ' + cls(c.endRet) + '">' + pct(c.endRet, 2) + "</td>" +
+              "</tr>";
+          }).join("");
+        });
+        document.getElementById("closed-body").innerHTML = html;
+      }
+
+      /* ---------- 전체 다시 그리기 ---------- */
+      function renderAll() {
+        buildPeriodPanel();
+        document.getElementById("period-current").textContent =
+          selectedPeriod === "all" ? "전체 기간" : monthLabel(selectedPeriod);
+        renderHero();
+        renderChart();
+        renderMonthStrip();
+        renderHoldings();
+        renderClosed();
+      }
+
+      /* ---------- 라이브 데이터 가져오기 (읽기 전용) ---------- */
+      var CSV_URL = "https://docs.google.com/spreadsheets/d/1YSzNwfsmVVRdW1U9eoP7mvS5ccCKJlCfpUFiokmpIXc/export?format=csv&gid=0";
+      var GVIZ_URL = "https://docs.google.com/spreadsheets/d/1YSzNwfsmVVRdW1U9eoP7mvS5ccCKJlCfpUFiokmpIXc/gviz/tq?tqx=out:json";
+
+      function fetchText(url) {
+        return fetch(url, { cache: "no-store" }).then(function (r) {
+          if (!r.ok) throw new Error("HTTP " + r.status);
+          return r.text();
+        });
+      }
+
+      function cleanDate(s) {
+        s = String(s == null ? "" : s).trim();
+        return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : "";
+      }
+      function parseMoneyVal(s) {
+        if (s == null || String(s).trim() === "") return null;
+        var v = parseFloat(String(s).replace(/[^0-9.\-]/g, ""));
+        return isNaN(v) ? null : v;
+      }
+      function parsePctText(s) {
+        if (s == null || String(s).trim() === "") return null;
+        var v = parseFloat(String(s).replace(/[^0-9.\-]/g, ""));
+        return isNaN(v) ? null : Math.round(v * 100) / 100;
+      }
+
+      /* CSV 파서 (따옴표 안의 쉼표·줄바꿈 처리) */
+      function parseCSVRows(text) {
+        var rows = [], row = [], cur = "", inQ = false, i, c;
+        for (i = 0; i < text.length; i++) {
+          c = text[i];
+          if (inQ) {
+            if (c === '"') {
+              if (text[i + 1] === '"') { cur += '"'; i++; } else inQ = false;
+            } else cur += c;
+          } else if (c === '"') inQ = true;
+          else if (c === ",") { row.push(cur); cur = ""; }
+          else if (c === "\n") { row.push(cur); rows.push(row); row = []; cur = ""; }
+          else if (c !== "\r") cur += c;
+        }
+        if (cur !== "" || row.length) { row.push(cur); rows.push(row); }
+        return rows;
+      }
+
+      /* 열 순서: 0 순번, 1 매수일, 2 종목, 3 종목코드, 4 네이버, 5 추천가(매수가), 6 현재가, 7 현 수익률, 8 매도일, 9 매도가, 10 종료 수익률, 11 비고.
+         매수일이 날짜 형식이 아닌 행(헤더·"종 료" 구분행·하단 종목코드 참조표)은 제외한다.
+         시트에서 온 문자열(종목명·종목코드·비고)은 이 단계에서 HTML 이스케이프해 두며,
+         렌더링에서는 이스케이프된 값을 그대로 넣는다. */
+      function rowsToData(rows) {
+        var h = [], cl = [];
+        rows.forEach(function (r) {
+          if (!r || r.length < 8) return;
+          var buyDate = cleanDate(r[1]);
+          var name = String(r[2] == null ? "" : r[2]).trim();
+          if (!buyDate || !name) return;
+          var sellDate = cleanDate(r[8]);
+          var rec = {
+            buyDate: buyDate,
+            name: esc(name),
+            code: esc(String(r[3] == null ? "" : r[3]).trim()),
+            buy: parseMoneyVal(r[5]),
+            cur: parseMoneyVal(r[6]),
+            curRet: parsePctText(r[7]),
+            sellDate: sellDate,
+            sell: sellDate ? parseMoneyVal(r[9]) : null,
+            endRet: sellDate ? parsePctText(r[10]) : null,
+            note: esc(String(r[11] == null ? "" : r[11]).trim())
+          };
+          if (sellDate) cl.push(rec); else h.push(rec);
+        });
+        return { holdings: h, closed: cl };
+      }
+      /* 저장된 스냅샷 레코드에도 같은 이스케이프를 적용한다. */
+      function escapeRecord(r) {
+        var copy = {};
+        for (var k in r) copy[k] = r[k];
+        copy.name = esc(copy.name);
+        copy.code = esc(copy.code);
+        copy.note = esc(copy.note);
+        return copy;
+      }
+      function parseCsvData(text) { return rowsToData(parseCSVRows(text)); }
+
+      /* gviz JSON 대안 파싱 */
+      function gvizCell(c, i) { return c && c[i] ? c[i] : null; }
+      function gvizDate(cell) {
+        if (!cell) return "";
+        if (cell.f && /^\d{4}-\d{2}-\d{2}$/.test(cell.f)) return cell.f;
+        if (typeof cell.v === "string") {
+          var m = cell.v.match(/Date\((\d+),(\d+),(\d+)\)/);
+          if (m) return m[1] + "-" + pad2(Number(m[2]) + 1) + "-" + pad2(Number(m[3]));
+        }
+        return "";
+      }
+      function parseGvizData(text) {
+        var start = text.indexOf("{"), end = text.lastIndexOf("}");
+        if (start === -1 || end === -1 || end <= start) throw new Error("gviz 형식 오류");
+        var json = JSON.parse(text.slice(start, end + 1));
+        var rows = (json.table && json.table.rows) || [];
+        var h = [], cl = [];
+        rows.forEach(function (r) {
+          var c = r.c || [];
+          var buyDate = gvizDate(gvizCell(c, 1));
+          var nameCell = gvizCell(c, 2);
+          var name = nameCell && nameCell.v != null ? String(nameCell.v).trim() : "";
+          if (!buyDate || !name) return;
+          function num(i) { var cell = gvizCell(c, i); return cell && typeof cell.v === "number" ? cell.v : null; }
+          function pctv(i) { var v = num(i); return v == null ? null : Math.round(v * 10000) / 100; }
+          var codeCell = gvizCell(c, 3);
+          var noteCell = gvizCell(c, 11);
+          var sellDate = gvizDate(gvizCell(c, 8));
+          var rec = {
+            buyDate: buyDate,
+            name: esc(name),
+            code: esc(codeCell && codeCell.v != null ? String(codeCell.v) : ""),
+            buy: num(5),
+            cur: num(6),
+            curRet: pctv(7),
+            sellDate: sellDate,
+            sell: sellDate ? num(9) : null,
+            endRet: sellDate ? pctv(10) : null,
+            note: esc(noteCell && noteCell.v != null ? String(noteCell.v) : "")
+          };
+          if (sellDate) cl.push(rec); else h.push(rec);
+        });
+        return { holdings: h, closed: cl };
+      }
+
+      function applyLive(data) {
+        holdings = data.holdings;
+        closedList = data.closed;
+        computeStats();
+        if (selectedPeriod !== "all" && monthKeys.indexOf(selectedPeriod) === -1) selectedPeriod = "all";
+        renderAll();
+        setAsofLive(new Date());
+        document.getElementById("notice").hidden = true;
+      }
+
+      var loadingLive = false;
+      function loadLive() {
+        if (loadingLive) return;
+        loadingLive = true;
+        var btn = document.getElementById("refresh-btn");
+        btn.disabled = true;
+        btn.textContent = "불러오는 중…";
+        fetchText(CSV_URL)
+          .then(function (t) {
+            var d = parseCsvData(t);
+            if (!d.holdings.length && !d.closed.length) throw new Error("CSV 데이터 없음");
+            return d;
+          })
+          .catch(function () {
+            return fetchText(GVIZ_URL).then(function (t) {
+              var d = parseGvizData(t);
+              if (!d.holdings.length && !d.closed.length) throw new Error("gviz 데이터 없음");
+              return d;
+            });
+          })
+          .then(function (d) { applyLive(d); })
+          .catch(function () {
+            document.getElementById("notice").hidden = false;
+            setAsofSnapshot();
+          })
+          .then(function () {
+            loadingLive = false;
+            btn.disabled = false;
+            btn.textContent = "새로고침";
+          });
+      }
+      document.getElementById("refresh-btn").addEventListener("click", loadLive);
+
+      /* ---------- 초기 표시: 저장된 스냅샷으로 먼저 그리고, 라이브로 교체 ---------- */
+      holdings = SNAPSHOT.holdings.map(escapeRecord);
+      closedList = SNAPSHOT.closed.map(escapeRecord);
+      computeStats();
+      renderAll();
+      setAsofLoading();
+      loadLive();
+    </script>
+  </body>
+</html>
