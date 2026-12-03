@@ -388,8 +388,16 @@
         if (selectedPeriod === "all") {
           var avg = closedList.length ? totalSum / closedList.length : 0;
           var winRate = closedList.length ? Math.round(totalWins / closedList.length * 100) : 0;
-          var first = monthKeys[0].split("-"), lastK = monthKeys[monthKeys.length - 1].split("-");
-          var range = first[0] + "." + first[1] + "–" + Number(lastK[1]);
+          var firstKey = monthKeys[0], lastKey = monthKeys[monthKeys.length - 1];
+          var first = firstKey.split("-"), lastK = lastKey.split("-");
+          var range;
+          if (firstKey === lastKey) {
+            range = monthLabel(firstKey);
+          } else if (first[0] === lastK[0]) {
+            range = monthLabel(firstKey) + "~" + Number(lastK[1]) + "월";
+          } else {
+            range = monthLabel(firstKey) + "~" + monthLabel(lastKey);
+          }
           labelEl.textContent = "누적 수익";
           valueEl.innerHTML = '<span class="' + cls(totalSum) + '">' + pp(totalSum, 2) + "</span>";
           subEl.innerHTML = "<b>" + closedList.length + "건</b> · 평균 <b>" + pct(avg, 2) + "</b> · 승률 <b>" + winRate + "%</b> · " + range;
